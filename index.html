@@ -868,7 +868,7 @@ const p=parseRows(s,'4N1');if(!p.out.length){alert(i18("表格格式唔啱：每
 if(!confirm(i18("用檔案嘅 "+p.out.length+" 題取代現有 "+BANK.length+" 題？","Replace the current "+BANK.length+" question"+_pl(BANK.length)+" with the "+p.out.length+" question"+_pl(p.out.length)+" in this file?")))return;
 BANK=p.out;save();reset();alert(i18("已載入 "+BANK.length+" 題","Loaded "+BANK.length+" question"+_pl(BANK.length))+(p.bad.length?i18("；略過第 "+p.bad.join(", ")+" 行","; row "+p.bad.join(", ")+" skipped"):""));};r.readAsArrayBuffer(f);}
 function listQ(){document.getElementById('count').textContent=i18("現有 "+BANK.length+" 題（存喺呢部機）","Bank: "+BANK.length+" question"+_pl(BANK.length)+" (saved on this device)");document.getElementById('qlist').innerHTML=BANK.map((x,i)=>`<div>[${i+1}] ${x.t?'['+x.t+'] ':''}${x.q} → ${x.a} <button onclick="delQ(${i})">${i18('刪','Delete')}</button></div>`).join("");}
-let sL=0,sR=0,pool=[],deck=[],deadL=false,deadR=false;
+let sL=0,sR=0,pool=[],deck={L:[],R:[]},deadL=false,deadR=false;
 let marks={L:[],R:[]};
 let NQ=+(localStorage.getItem('heroTarget')||10);
 const SUB=document.getElementById('sub');
@@ -956,10 +956,10 @@ pool=BANK.filter(x=>f==="all"||x.t===f||!x.t);if(!pool.length)pool=BANK;
 return pool[Math.floor(Math.random()*pool.length)];}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function render(side){
-if(!deck.length){stopTimer(side);if(side==="L")deadL=true;else deadR=true;
+if(!deck[side].length){stopTimer(side);if(side==="L")deadL=true;else deadR=true;
 const c=document.getElementById(side==="L"?"qL":"qR");const o2=document.getElementById(side==="L"?"oL":"oR");
 c.textContent=i18("本局題目已出完","No more questions this round");o2.innerHTML="";if(deadL&&deadR)endGame();return;}
-let q=deck.shift();
+let q=deck[side].shift();
 const qEl=side==="L"?document.getElementById('qL'):document.getElementById('qR');
 const oEl=side==="L"?document.getElementById('oL'):document.getElementById('oR');
 qEl.innerHTML=fracHTML(q.q);oEl.innerHTML="";
@@ -982,7 +982,10 @@ const dots=(el,arr)=>{el.innerHTML=Array.from({length:NQ},(_,i)=>'<i class="'+(a
 dots(document.getElementById('dotsL'),marks.L);dots(document.getElementById('dotsR'),marks.R);}
 function reset(){sL=0;sR=0;winSide=null;deadL=deadR=false;marks={L:[],R:[]};stopTimer('L');stopTimer('R');
 const f=document.getElementById('topic').value;pool=BANK.filter(x=>f==="all"||x.t===f||!x.t);if(!pool.length)pool=BANK;
-deck=shuffle([...new Map(pool.map(q=>[q.q,q])).values()]).slice(0,2*NQ);
+const uniq=[...new Map(pool.map(q=>[q.q,q])).values()];
+const sh=shuffle([...uniq]);
+const pad=arr=>{const o=[...arr];let i=0;while(o.length<NQ&&uniq.length)o.push(uniq[(i++)%uniq.length]);return o.slice(0,NQ);};
+deck.L=pad(sh);deck.R=pad(sh.slice(NQ).concat(sh));
 const m0=document.getElementById('msg');m0.classList.remove('win');m0.textContent="";hideWin();update();render("L");render("R");}
 function endGame(){const m=document.getElementById('msg');stopTimer('L');stopTimer('R');
 const tname=s=>s==="L"?"Team A":"Team B";
@@ -6129,7 +6132,9 @@ function loop(now){
   const lead=sL>sR?1:sR>sL?-1:0;                 // 邊隊領先
   const leadCol=lead===0?0xc9a227:(lead>0?0xe23b32:0x2f7de0);
   flag.scale.x=(lead>0?-1:1)*FS;                  // A 在左：領先 A 就指向左
-  flag.rotation.z=Math.sin(t*4)*.06+vel*.30;
+  const diff=sL-sR;                                            // 領先幅度越大，旗傾得越明顯
+  const lean=diff===0?0:Math.sign(diff)*Math.min(.62,.18+.22*Math.abs(diff));
+  flag.rotation.z=Math.sin(t*3.4)*.05+lean+vel*.12;
   const heat=lead===0?.30:.55+.40*Math.min(1,Math.abs(sR-sL)/3);
   cloth.material.color.setHex(leadCol);
   ring.material.color.setHex(leadCol);ring.material.opacity=.55+heat*.45;
