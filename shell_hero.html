@@ -974,6 +974,33 @@ function bassNote(t,f,dur){try{const c=mCtx(),o=mOut();
   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.26,t+.02);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
   s.connect(lp);lp.connect(g);g.connect(o);s.start(t);s.stop(t+dur+.02);
 }catch(e){}}
+// 打氣聲效：銅管三音上揚 + 人群歡呼浪（答對／追分時觸發）
+function cheer(){if(!musicOn)return;try{
+  const c=mCtx(),o=mOut(),t0=c.currentTime+.02;
+  [0,4,7].forEach((semi,i)=>{
+    const s=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();
+    s.type='sawtooth';s.frequency.value=220*Math.pow(2,semi/12);
+    lp.type='lowpass';lp.frequency.value=2800;
+    const st=t0+i*.09;
+    g.gain.setValueAtTime(.0001,st);g.gain.linearRampToValueAtTime(.15,st+.02);g.gain.exponentialRampToValueAtTime(.0008,st+.42);
+    s.connect(lp);lp.connect(g);g.connect(o);s.start(st);s.stop(st+.44);
+  });
+  const n=c.createBufferSource();n.buffer=mNoiseBuf(c);n.loop=true;
+  const bp=c.createBiquadFilter();bp.type='bandpass';bp.Q.value=.7;
+  bp.frequency.setValueAtTime(700,t0);bp.frequency.linearRampToValueAtTime(1600,t0+.5);
+  const g2=c.createGain();
+  g2.gain.setValueAtTime(.0001,t0);g2.gain.linearRampToValueAtTime(.10,t0+.12);g2.gain.exponentialRampToValueAtTime(.0008,t0+1.10);
+  n.connect(bp);bp.connect(g2);g2.connect(o);n.start(t0);n.stop(t0+1.15);
+}catch(e){}}
+// 拍手：三下快速噪音（打氣層用）
+function clap(t,vol){try{const c=mCtx(),o=mOut();
+  for(let i=0;i<3;i++){
+    const n=c.createBufferSource();n.buffer=mNoiseBuf(c);
+    const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1400;bp.Q.value=1.2;
+    const g=c.createGain(),st=t+i*.012;
+    g.gain.setValueAtTime(.0001,st);g.gain.linearRampToValueAtTime(vol,st+.004);g.gain.exponentialRampToValueAtTime(.0008,st+.09);
+    n.connect(bp);bp.connect(g);g.connect(o);n.start(st);n.stop(st+.10);
+  }}catch(e){}}
 // 0=平手 1=有一方領先 2=大幅領先或尾段
 function mLevel(){const done=marks.L.length+marks.R.length,total=Math.max(1,2*NQ),diff=Math.abs(sL-sR);
   let i=diff>=3?2:diff>=1?1:0;
@@ -986,6 +1013,7 @@ function mBeat(t,step,bar,lv){
   if(lv>=1&&(step===3||step===7))taiko(t,.34,1.50);       // 加一層高音小鼓
   if(lv>=2&&step===6)taiko(t,.30,1.62);                   // 再疊一層
   if(step===0||step===3||step===4)bassNote(t,r,.30);
+  if(lv>=1&&(step===2||step===6))clap(t,.20);           // 領先時加拍手打氣
   if(lv>=1&&step===6)bassNote(t,r*2,.16);
   if(lv>=2&&step===7)bassNote(t,r*1.5,.14);
 }
@@ -1023,7 +1051,7 @@ stopTimer(side);
 const btns=btn.parentElement.querySelectorAll('button');btns.forEach(b=>b.disabled=true);
 const card=btn.closest('.card');
 marks[side].push(ok?'ok':'bad');
-if(ok){btn.classList.add('ok');card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop');beep(880,.2);setTimeout(()=>beep(1320,.25),120);floatText(side,"+1 🎉",side==="L"?"#e2574c":"#3b9fe0");if(side==="L")sL++;else sR++;}
+if(ok){btn.classList.add('ok');card.classList.remove('pop');void card.offsetWidth;card.classList.add('pop');beep(880,.2);setTimeout(()=>beep(1320,.25),120);try{cheer();}catch(e){}floatText(side,"+1 🎉",side==="L"?"#e2574c":"#3b9fe0");if(side==="L")sL++;else sR++;}
 else{btn.classList.add('no');card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake');beep(180,.35,"sawtooth");btns.forEach(b=>{if(b.dataset.v===ans)b.classList.add('ok');});
 document.getElementById('msg').innerHTML=i18("答錯，本題不計分。正確答案係 ","Not correct — no point this round. The answer is ")+fracHTML(ans)+i18("。",".");}
 pullImpulse(side,ok?1:.35);
