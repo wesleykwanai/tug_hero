@@ -893,7 +893,7 @@ window.closeAdmin=function(){
   const a=document.getElementById('adminPage');if(a)a.classList.remove('on');
   window.backToPick();
 };
-window.backToPick=function(){
+window.backToPick=function(){if(window.musicStop)try{musicStop();}catch(e){}
   const rb=document.getElementById('retbtn');if(rb)rb.style.display='none';
   pickEl.classList.remove('gone');document.body.classList.remove('game');pvOn=true;
   window.scrollTo(0,0);
@@ -948,8 +948,8 @@ function startNow(){
     ['L','R'].forEach(sd=>{try{stopTimer(sd);}catch(e){}
       const cq=document.getElementById(sd==='L'?'qL':'qR'),oq=document.getElementById(sd==='L'?'oL':'oR');
       if(cq)cq.textContent='';if(oq)oq.innerHTML='';});
-    countdown3(go);
-  } else setTimeout(go,200);
+    countdown3(()=>{if(window.musicStart)try{musicStart();}catch(e){}go();});
+  } else setTimeout(()=>{if(window.musicStart)try{musicStart();}catch(e){}go();},200);
 }
 function fitPreviewBox(){
   const w=pvHost.clientWidth,h=pvHost.clientHeight;

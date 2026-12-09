@@ -305,6 +305,7 @@ filter:drop-shadow(0 3px 0 #0009);animation:winpop .5s cubic-bezier(.2,1.6,.4,1)
   .dots i{width:15px;height:15px}
   .vs .l .dots i.ok,.vs .l .dots i.bad,.vs .r .dots i.ok,.vs .r .dots i.bad{width:28px;height:28px;font-size:18px;border-radius:7px}
   #fsbtn{font-size:22px;padding:12px 20px;border-radius:14px}
+#mbtn{font-size:17px;padding:10px 16px;border-radius:14px}
   #stage{max-width:2400px;margin-top:18px}
   #stage3d{height:clamp(360px,50vh,1200px);border-radius:26px}
   #cards{max-width:2200px;gap:28px;padding:16px 20px 8px}
@@ -482,6 +483,7 @@ body.game{padding-bottom:104px}
 <div class="side r"><div class="dots" id="dotsR" title="✔ 答對　✘ 答錯／超時"></div><small>分</small><b id="sR">0</b></div>
 </div>
 <button class="tbtn langbtn" title="切換語言 / Switch language" onclick="switchLang()">🌐 English</button>
+<button id="mbtn" class="tbtn" title="背景音樂 / Music" onclick="toggleMusic(this)">🥁 音樂開</button>
 <button id="fsbtn" class="tbtn" title="全螢幕（電子黑板授課）" onclick="if(!document.fullscreenElement){document.documentElement.requestFullscreen()}else{document.exitFullscreen()}">⛶ 全螢幕</button>
 </header>
 <div id="msg"></div>
@@ -636,7 +638,7 @@ const EN_DICT={
  '4N7 小數(一)':'4N7 Decimals (I)',
  '4N8 小數(二)':'4N8 Decimals (II)',
  '周界·面積·圖形·棒形圖':'Perimeter · area · shapes · bar charts',
- '重新開始':'Restart','🔊 聲音開':'🔊 Sound on','🔇 聲音關':'🔇 Sound off',
+ '重新開始':'Restart','🔊 聲音開':'🔊 Sound on','🔇 聲音關':'🔇 Sound off','🥁 音樂開':'🥁 Music on','🥁 音樂關':'🥁 Music off',
  '用法：投射全班分 Team A / Team B 兩隊，輪流撳自己嗰邊，答對才加一分，答錯或超時不計分。':'How to play: split the class into Team A / Team B and take turns tapping your own side. One point per correct answer; a wrong answer, or running out of time, scores no point.',
  'A：':'A: ','　B：':'  B: ',
  '✏️ 老師出題區（撳我展開，加題/刪題，自動儲存喺呢部機）':'✏️ Teacher area (click to open — add / delete questions, saved on this device)',
@@ -948,6 +950,56 @@ o1.start(t0);o2.start(t0);lfo.start(t0);
 o1.stop(t0+dur+.06);o2.stop(t0+dur+.06);lfo.stop(t0+dur+.06);
 }catch(e){}}
 window.whistle=whistle;
+// ===== 比賽 BGM：太鼓 + 低音（Web Audio 即時合成，無音檔、無版權）=====
+let musicOn=localStorage.getItem('heroMusic')!=='0',mTimer=null,mNext=0,mStep=0,mBus=null,mNoise=null;
+function mCtx(){const c=beep.c||(beep.c=new (window.AudioContext||window.webkitAudioContext)());if(c.state==='suspended')c.resume();return c;}
+function mOut(){const c=mCtx();if(!mBus){mBus=c.createGain();mBus.gain.value=.24;mBus.connect(c.destination);}return mBus;}
+function mNoiseBuf(c){if(!mNoise){const n=Math.floor(c.sampleRate*.4),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;mNoise=b;}return mNoise;}
+// 太鼓：正弦下滑做鼓皮 + 帶通噪音做敲擊
+function taiko(t,vol,pitch){try{const c=mCtx(),o=mOut();
+  const s=c.createOscillator(),g=c.createGain();
+  s.type='sine';s.frequency.setValueAtTime(168*pitch,t);s.frequency.exponentialRampToValueAtTime(50*pitch,t+.17);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+.34);
+  s.connect(g);g.connect(o);s.start(t);s.stop(t+.36);
+  const n=c.createBufferSource();n.buffer=mNoiseBuf(c);
+  const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=780*pitch;bp.Q.value=1.4;
+  const ng=c.createGain();ng.gain.setValueAtTime(vol*.5,t);ng.gain.exponentialRampToValueAtTime(.0008,t+.11);
+  n.connect(bp);bp.connect(ng);ng.connect(o);n.start(t);n.stop(t+.13);
+}catch(e){}}
+// 低音：鋸齒波過低通，有拔河嘅厚重感
+function bassNote(t,f,dur){try{const c=mCtx(),o=mOut();
+  const s=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();
+  s.type='sawtooth';s.frequency.value=f;
+  lp.type='lowpass';lp.frequency.setValueAtTime(520,t);lp.frequency.exponentialRampToValueAtTime(230,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.26,t+.02);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  s.connect(lp);lp.connect(g);g.connect(o);s.start(t);s.stop(t+dur+.02);
+}catch(e){}}
+// 0=平手 1=有一方領先 2=大幅領先或尾段
+function mLevel(){const done=marks.L.length+marks.R.length,total=Math.max(1,2*NQ),diff=Math.abs(sL-sR);
+  let i=diff>=3?2:diff>=1?1:0;
+  if(done>=total-6)i=Math.min(2,i+1);
+  return i;}
+function mBpm(){return 84+mLevel()*15+Math.min(16,(marks.L.length+marks.R.length)*1.1);}
+function mBeat(t,step,bar,lv){
+  const r=[55,61.74,65.41,73.42][bar%4];                  // A1 B1 C2 D2
+  if(!(lv===0&&step===5))taiko(t,(step===0||step===4)?.95:.42,(step===0||step===4)?1:1.28);
+  if(lv>=1&&(step===3||step===7))taiko(t,.34,1.50);       // 加一層高音小鼓
+  if(lv>=2&&step===6)taiko(t,.30,1.62);                   // 再疊一層
+  if(step===0||step===3||step===4)bassNote(t,r,.30);
+  if(lv>=1&&step===6)bassNote(t,r*2,.16);
+  if(lv>=2&&step===7)bassNote(t,r*1.5,.14);
+}
+function musicStart(){if(!musicOn||mTimer)return;
+  const c=mCtx();mOut();mNext=c.currentTime+.10;mStep=0;
+  mTimer=setInterval(()=>{if(!musicOn){musicStop();return;}
+    const cc=mCtx();
+    while(mNext<cc.currentTime+.30){const bpm=mBpm(),lv=mLevel();
+      mBeat(mNext,mStep%8,Math.floor(mStep/8),lv);mNext+=30/bpm;mStep++;}
+  },70);}
+function musicStop(){if(mTimer){clearInterval(mTimer);mTimer=null;}}
+function toggleMusic(b){musicOn=!musicOn;localStorage.setItem('heroMusic',musicOn?'1':'0');
+  if(musicOn)musicStart();else musicStop();
+  if(b)b.textContent=musicOn?i18('🥁 音樂開','🥁 Music on'):i18('🥁 音樂關','🥁 Music off');}
 function toggleSound(b){soundOn=!soundOn;b.textContent=soundOn?i18("🔊 聲音開","🔊 Sound on"):i18("🔇 聲音關","🔇 Sound off");}
 function floatText(side,txt,col){const w=document.getElementById('stage');const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.color=col;s.style.left=(side==="L"?"28%":"66%");s.style.top="8px";w.appendChild(s);setTimeout(()=>s.remove(),1000);}
 function boom(){const c=document.getElementById('confetti');c.width=innerWidth;c.height=innerHeight;const x=c.getContext('2d');const P=Array.from({length:160},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,r:4+Math.random()*6,c:`hsl(${Math.random()*360},90%,60%)`,v:2+Math.random()*4,s:Math.random()*6}));let n=0;(function tick(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.y+=p.v;p.x+=Math.sin((p.y+p.s*50)/30)*2;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.r,p.r*.6);});if(n++<220)requestAnimationFrame(tick);else x.clearRect(0,0,c.width,c.height);})();[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.35,"triangle"),i*180));}
@@ -980,14 +1032,14 @@ setTimeout(()=>render(side),900);}
 function update(){document.getElementById('sL').textContent=sL;document.getElementById('sLc').textContent=sL;document.getElementById('sR').textContent=sR;document.getElementById('sRc').textContent=sR;
 const dots=(el,arr)=>{el.innerHTML=Array.from({length:NQ},(_,i)=>'<i class="'+(arr[i]||'')+'">'+(arr[i]==='ok'?'✔':arr[i]==='bad'?'✘':'')+'</i>').join('');};
 dots(document.getElementById('dotsL'),marks.L);dots(document.getElementById('dotsR'),marks.R);}
-function reset(){sL=0;sR=0;winSide=null;deadL=deadR=false;marks={L:[],R:[]};stopTimer('L');stopTimer('R');
+function reset(){if(window.musicStop)musicStop();sL=0;sR=0;winSide=null;deadL=deadR=false;marks={L:[],R:[]};stopTimer('L');stopTimer('R');
 const f=document.getElementById('topic').value;pool=BANK.filter(x=>f==="all"||x.t===f||!x.t);if(!pool.length)pool=BANK;
 const uniq=[...new Map(pool.map(q=>[q.q,q])).values()];
 const sh=shuffle([...uniq]);
 const pad=arr=>{const o=[...arr];let i=0;while(o.length<NQ&&uniq.length)o.push(uniq[(i++)%uniq.length]);return o.slice(0,NQ);};
 deck.L=pad(sh);deck.R=pad(sh.slice(NQ).concat(sh));
 const m0=document.getElementById('msg');m0.classList.remove('win');m0.textContent="";hideWin();update();render("L");render("R");}
-function endGame(){const m=document.getElementById('msg');stopTimer('L');stopTimer('R');
+function endGame(){if(window.musicStop)musicStop();const m=document.getElementById('msg');stopTimer('L');stopTimer('R');
 const tname=s=>s==="L"?"Team A":"Team B";
 if(sL===sR){m.textContent=i18("打和 ","Draw ")+sL+" : "+sR+i18(" — 再嚟一局！"," — play again!");boom();showWin(null,sL,sR);}
 else{const w=sL>sR?"L":"R";m.textContent=i18(tname(w)+" 勝！🎉",tname(w)+" wins! 🎉");m.classList.add("win");winSide=w;boom();showWin(w,sL,sR);}
