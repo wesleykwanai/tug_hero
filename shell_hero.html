@@ -90,6 +90,7 @@ body.game #msg{font-size:16px;min-height:18px}
 }
 @media(max-height:600px){
 body.game #admin{display:none}
+body.game #pbar{display:none}
 body.game #stage{min-height:80px}
 body.game #msg{min-height:0}
 body.game header{padding:3px 10px}
@@ -191,6 +192,7 @@ backdrop-filter:blur(10px);border:2px solid #ffd16655;
 box-shadow:0 16px 50px #000b,0 0 60px #7a3ffb40,0 0 0 1px #ffffff14 inset}
 #pbarTip{font-size:21px;font-weight:800;color:#ffe9a8;letter-spacing:.5px}
 #pbarTip b{color:#fff}
+body.game #pbar{display:none}
 #pbar #cnts{padding:6px;border-radius:15px}
 #pbar #cnts .lbl{font-size:16px}
 #pbar #cnts button{font-size:20px;padding:11px 20px;min-width:58px;border-radius:11px}
@@ -444,7 +446,7 @@ background:radial-gradient(circle at 50% 0%,#2a1b52,#0b0718 70%)}
 @keyframes sdPop{0%{transform:scale(.35) rotate(-8deg);opacity:.2}60%{transform:scale(1.14) rotate(3deg);opacity:1}100%{transform:scale(1) rotate(0)}}
 <style id="pbarSpace">
 /* 浮動操作列係 position:fixed，會蓋住最底一行答案 → 預留高度 */
-body.game{padding-bottom:104px}
+body.game{padding-bottom:6px}
 @media(max-height:760px){body.game{padding-bottom:96px} .opt{font-size:17px;padding:7px 10px;margin:4px 0}}
 </style>
 <style>

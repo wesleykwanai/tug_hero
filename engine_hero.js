@@ -616,19 +616,18 @@ const ropeMesh=new THREE.Mesh(new THREE.TubeGeometry(ropeCurve,48,.066,10,false)
 ropeMesh.castShadow=true;scene.add(ropeMesh);
 const knots=[];for(let i=0;i<2;i++){const k=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),ropeMat);scene.add(k);knots.push(k);}
 const _knotV=new THREE.Vector3();
-// 中場「戰況旗」：高桿 + 大三角旗（自動指住領先一方）+ 地面光環 + 光柱
-const FS=.72;                                   // 戰況旗縮小
-const flag=new THREE.Group();flag.scale.set(FS,FS,FS);scene.add(flag);
-const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,3.1,10),M(0xffd166,.32));pole.position.y=1.55;pole.castShadow=true;flag.add(pole);
-const cap=new THREE.Mesh(new THREE.SphereGeometry(.17,12,10),new THREE.MeshStandardMaterial({color:0xfff3b8,emissive:0xffb020,emissiveIntensity:1.5,roughness:.3}));
-cap.position.y=3.16;flag.add(cap);
-const cloth=new THREE.Mesh(new THREE.ConeGeometry(.74,1.5,3),new THREE.MeshBasicMaterial({color:0xe23b32,side:THREE.DoubleSide,toneMapped:false}));
-cloth.rotation.z=-Math.PI/2;cloth.position.set(.66,2.45,0);cloth.castShadow=true;flag.add(cloth);
-const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.07,10,36),new THREE.MeshBasicMaterial({color:0xc9a227,transparent:true,opacity:.9}));
-ring.rotation.x=-Math.PI/2;ring.position.y=.05;flag.add(ring);
-const beam=new THREE.Mesh(new THREE.CylinderGeometry(.42,.48,8,16,1,true),
-  new THREE.MeshBasicMaterial({color:0xc9a227,transparent:true,opacity:.10,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
-beam.position.y=3.4;flag.add(beam);
+// 中場標記：綁在繩正中央的布條（真拔河做法），頂端打結、布身隨風擺動
+const ribbonGeo=new THREE.PlaneGeometry(.36,.62,5,8);
+const ribbonMat=new THREE.MeshStandardMaterial({color:0xe23b32,side:THREE.DoubleSide,roughness:.9,metalness:0});
+const ribbon=new THREE.Mesh(ribbonGeo,ribbonMat);ribbon.castShadow=true;scene.add(ribbon);
+const rBase=Float32Array.from(ribbonGeo.attributes.position.array);
+const rKnot=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),ribbonMat);rKnot.castShadow=true;scene.add(rKnot);
+// 地面中央白線：布條偏離白線就代表一方拉到地
+{
+  const ln=new THREE.Mesh(new THREE.BoxGeometry(.06,.02,3.4),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,toneMapped:false}));
+  ln.position.set(0,.025,ROPE_Z-.15);scene.add(ln);
+}
 
 // ----
 let off=0,vel=0,shake=0,strainL=0,strainR=0;
@@ -658,7 +657,7 @@ function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min(.05,(now-last)/1000)||0;last=now;
   const t=now/1000;
-  const target=Math.max(-1.0,Math.min(.72,(sR-sL)*.34));
+  const target=Math.max(-2.1,Math.min(2.1,(sR-sL)*.42));   // 領先方把整條繩連人一齊拉向自己
   vel+=(target-off)*.075;vel*=.82;off+=vel;
   shake*=.86;strainL*=.955;strainR*=.955;
   const tension=Math.min(1,Math.abs(sR-sL)/4);
@@ -682,19 +681,18 @@ function loop(now){
   ropeCurve.getPoint(.012,_knotV);knots[0].position.copy(_knotV);
   ropeCurve.getPoint(.988,_knotV);knots[1].position.copy(_knotV);
   const mid=ropeCurve.getPoint(.5,new THREE.Vector3());
-  flag.position.copy(mid).setY(mid.y-.55);
-  const lead=sL>sR?1:sR>sL?-1:0;                 // 邊隊領先
-  const leadCol=lead===0?0xc9a227:(lead>0?0xe23b32:0x2f7de0);
-  flag.scale.x=(lead>0?-1:1)*FS;                  // A 在左：領先 A 就指向左
-  const diff=sL-sR;                                            // 領先幅度越大，旗越靠近那一方
-  const shift=diff===0?0:Math.sign(diff)*Math.min(2.6,.55+.70*Math.abs(diff));
-  flag.position.x=mid.x-shift;                                 // A 在左：領先 A 就往左靠
-  flag.rotation.z=Math.sin(t*3.4)*.02+vel*.06;                 // 保持垂直，只留微擺
-  const heat=lead===0?.30:.55+.40*Math.min(1,Math.abs(sR-sL)/3);
-  cloth.material.color.setHex(leadCol);
-  ring.material.color.setHex(leadCol);ring.material.opacity=.55+heat*.45;
-  ring.scale.setScalar(1+Math.sin(t*3.2)*.07+Math.min(.35,Math.abs(vel)*.5));
-  beam.material.color.setHex(leadCol);beam.material.opacity=.05+heat*.13;
+  const lead=sL>sR?1:sR>sL?-1:0;                 // 邊隊領先（布條顏色跟住變）
+  ribbonMat.color.setHex(lead===0?0xc9a227:(lead>0?0xe23b32:0x2f7de0));
+  ribbon.position.set(mid.x,mid.y-.33,mid.z+.02);              // 布條吊在繩中央下方（離地少許）
+  rKnot.position.set(mid.x,mid.y-.02,mid.z);                    // 打結位就係綁繩位
+  const pa=ribbonGeo.attributes.position;
+  for(let i=0;i<pa.count;i++){
+    const bx=rBase[i*3],by=rBase[i*3+1];
+    const f=Math.max(0,Math.min(1,(.31-by)/.62));               // 頂 0 → 底 1
+    const pull=Math.max(-.22,Math.min(.22,vel*.55));             // 拉得越急，布越向後飄
+    pa.setXYZ(i,bx+(Math.sin(t*6.5+by*9)*.055+pull)*f,by,Math.sin(t*5.0+by*6)*.10*f);
+  }
+  pa.needsUpdate=true;ribbonGeo.computeVertexNormals();
 
   ['L','R'].forEach(side=>{
     const sgn=side==='L'?1:-1,strain=side==='L'?strainL:strainR;
@@ -708,8 +706,7 @@ function loop(now){
       }
       if(!won&&c.cheering)c.cheering=false;
       const mine=side==='L'?sL:sR,theirs=side==='L'?sR:sL;
-      const drag=mine<theirs?.88:1;   /* 輸緊嘅一邊被拖，跟得鬆少少 */
-      const px=c.home.x+off*drag;
+      const px=c.home.x+off;          /* 兩隊一齊被繩拖動：真拔河係成條繩一齊移 */
       const flyY=(c.cls.fly||0)+Math.sin(t*2.2+c.phase)*.09;
       c.root.position.set(px,flyY,c.home.z+.20);
 // ----
