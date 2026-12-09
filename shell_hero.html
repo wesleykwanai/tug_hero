@@ -1066,7 +1066,7 @@ setTimeout(()=>render(side),900);}
 function update(){document.getElementById('sL').textContent=sL;document.getElementById('sLc').textContent=sL;document.getElementById('sR').textContent=sR;document.getElementById('sRc').textContent=sR;
 const dots=(el,arr)=>{el.innerHTML=Array.from({length:NQ},(_,i)=>'<i class="'+(arr[i]||'')+'">'+(arr[i]==='ok'?'✔':arr[i]==='bad'?'✘':'')+'</i>').join('');};
 dots(document.getElementById('dotsL'),marks.L);dots(document.getElementById('dotsR'),marks.R);}
-function reset(){if(window.musicStop)musicStop();sL=0;sR=0;winSide=null;deadL=deadR=false;marks={L:[],R:[]};stopTimer('L');stopTimer('R');
+function reset(){sL=0;sR=0;winSide=null;deadL=deadR=false;marks={L:[],R:[]};stopTimer('L');stopTimer('R');
 const f=document.getElementById('topic').value;pool=BANK.filter(x=>f==="all"||x.t===f||!x.t);if(!pool.length)pool=BANK;
 const uniq=[...new Map(pool.map(q=>[q.q,q])).values()];
 const sh=shuffle([...uniq]);
