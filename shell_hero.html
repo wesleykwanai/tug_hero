@@ -1123,7 +1123,7 @@ function showWin(side,aL,bR){
   fanfare();
 }
 function hideWin(){const b=document.getElementById('winBox');if(b)b.className='';}
-function restartRace(){hideWin();reset();}
+function restartRace(){hideWin();reset();if(window.musicStart)try{musicStart();}catch(e){}}  // 再嚟一局要重新起音樂（endGame 停過）
 window.showWin=showWin;window.hideWin=hideWin;window.restartRace=restartRace;
 </script>
 <script>
