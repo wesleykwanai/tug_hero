@@ -6132,9 +6132,10 @@ function loop(now){
   const lead=sL>sR?1:sR>sL?-1:0;                 // 邊隊領先
   const leadCol=lead===0?0xc9a227:(lead>0?0xe23b32:0x2f7de0);
   flag.scale.x=(lead>0?-1:1)*FS;                  // A 在左：領先 A 就指向左
-  const diff=sL-sR;                                            // 領先幅度越大，旗傾得越明顯
-  const lean=diff===0?0:Math.sign(diff)*Math.min(.62,.18+.22*Math.abs(diff));
-  flag.rotation.z=Math.sin(t*3.4)*.05+lean+vel*.12;
+  const diff=sL-sR;                                            // 領先幅度越大，旗越靠近那一方
+  const shift=diff===0?0:Math.sign(diff)*Math.min(2.6,.55+.70*Math.abs(diff));
+  flag.position.x=mid.x-shift;                                 // A 在左：領先 A 就往左靠
+  flag.rotation.z=Math.sin(t*3.4)*.02+vel*.06;                 // 保持垂直，只留微擺
   const heat=lead===0?.30:.55+.40*Math.min(1,Math.abs(sR-sL)/3);
   cloth.material.color.setHex(leadCol);
   ring.material.color.setHex(leadCol);ring.material.opacity=.55+heat*.45;
