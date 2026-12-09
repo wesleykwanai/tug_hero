@@ -950,84 +950,97 @@ o1.start(t0);o2.start(t0);lfo.start(t0);
 o1.stop(t0+dur+.06);o2.stop(t0+dur+.06);lfo.stop(t0+dur+.06);
 }catch(e){}}
 window.whistle=whistle;
-// ===== 比賽 BGM：太鼓 + 低音（Web Audio 即時合成，無音檔、無版權）=====
-let musicOn=localStorage.getItem('heroMusic')!=='0',mTimer=null,mNext=0,mStep=0,mBus=null,mNoise=null;
+// ===== 比賽 BGM：太鼓 + 低音 + 鑔（Web Audio 即時合成，無音檔、無版權）=====
+let musicOn=localStorage.getItem('heroMusic2')!=='0',mTimer=null,mNext=0,mStep=0,mBus=null,mNoise=null;
 function mCtx(){const c=beep.c||(beep.c=new (window.AudioContext||window.webkitAudioContext)());if(c.state==='suspended')c.resume();return c;}
-function mOut(){const c=mCtx();if(!mBus){mBus=c.createGain();mBus.gain.value=.24;mBus.connect(c.destination);}return mBus;}
-function mNoiseBuf(c){if(!mNoise){const n=Math.floor(c.sampleRate*.4),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;mNoise=b;}return mNoise;}
-// 太鼓：正弦下滑做鼓皮 + 帶通噪音做敲擊
+function mOut(){const c=mCtx();
+  if(!mBus){mBus=c.createGain();mBus.gain.value=.62;
+    if(c.createDynamicsCompressor){const k=c.createDynamicsCompressor();
+      k.threshold.value=-16;k.knee.value=18;k.ratio.value=4;k.attack.value=.003;k.release.value=.16;
+      mBus.connect(k);k.connect(c.destination);}
+    else mBus.connect(c.destination);}
+  return mBus;}
+function mNoiseBuf(c){if(!mNoise){const n=Math.floor(c.sampleRate*.5),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;mNoise=b;}return mNoise;}
 function taiko(t,vol,pitch){try{const c=mCtx(),o=mOut();
   const s=c.createOscillator(),g=c.createGain();
-  s.type='sine';s.frequency.setValueAtTime(168*pitch,t);s.frequency.exponentialRampToValueAtTime(50*pitch,t+.17);
-  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0008,t+.34);
-  s.connect(g);g.connect(o);s.start(t);s.stop(t+.36);
+  s.type='sine';s.frequency.setValueAtTime(175*pitch,t);s.frequency.exponentialRampToValueAtTime(48*pitch,t+.16);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0008,t+.30);
+  s.connect(g);g.connect(o);s.start(t);s.stop(t+.32);
   const n=c.createBufferSource();n.buffer=mNoiseBuf(c);
-  const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=780*pitch;bp.Q.value=1.4;
-  const ng=c.createGain();ng.gain.setValueAtTime(vol*.5,t);ng.gain.exponentialRampToValueAtTime(.0008,t+.11);
-  n.connect(bp);bp.connect(ng);ng.connect(o);n.start(t);n.stop(t+.13);
+  const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=800*pitch;bp.Q.value=1.3;
+  const ng=c.createGain();ng.gain.setValueAtTime(vol*.55,t);ng.gain.exponentialRampToValueAtTime(.0008,t+.10);
+  n.connect(bp);bp.connect(ng);ng.connect(o);n.start(t);n.stop(t+.12);
 }catch(e){}}
-// 低音：鋸齒波過低通，有拔河嘅厚重感
 function bassNote(t,f,dur){try{const c=mCtx(),o=mOut();
   const s=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();
   s.type='sawtooth';s.frequency.value=f;
-  lp.type='lowpass';lp.frequency.setValueAtTime(520,t);lp.frequency.exponentialRampToValueAtTime(230,t+dur);
-  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.26,t+.02);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  lp.type='lowpass';lp.frequency.setValueAtTime(620,t);lp.frequency.exponentialRampToValueAtTime(260,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.34,t+.015);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
   s.connect(lp);lp.connect(g);g.connect(o);s.start(t);s.stop(t+dur+.02);
 }catch(e){}}
-// 打氣聲效：銅管三音上揚 + 人群歡呼浪（答對／追分時觸發）
-function cheer(){if(!musicOn)return;try{
-  const c=mCtx(),o=mOut(),t0=c.currentTime+.02;
-  [0,4,7].forEach((semi,i)=>{
-    const s=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();
-    s.type='sawtooth';s.frequency.value=220*Math.pow(2,semi/12);
-    lp.type='lowpass';lp.frequency.value=2800;
-    const st=t0+i*.09;
-    g.gain.setValueAtTime(.0001,st);g.gain.linearRampToValueAtTime(.15,st+.02);g.gain.exponentialRampToValueAtTime(.0008,st+.42);
-    s.connect(lp);lp.connect(g);g.connect(o);s.start(st);s.stop(st+.44);
-  });
+function cym(t,vol){try{const c=mCtx(),o=mOut();
   const n=c.createBufferSource();n.buffer=mNoiseBuf(c);n.loop=true;
-  const bp=c.createBiquadFilter();bp.type='bandpass';bp.Q.value=.7;
-  bp.frequency.setValueAtTime(700,t0);bp.frequency.linearRampToValueAtTime(1600,t0+.5);
-  const g2=c.createGain();
-  g2.gain.setValueAtTime(.0001,t0);g2.gain.linearRampToValueAtTime(.10,t0+.12);g2.gain.exponentialRampToValueAtTime(.0008,t0+1.10);
-  n.connect(bp);bp.connect(g2);g2.connect(o);n.start(t0);n.stop(t0+1.15);
+  const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=5000;
+  const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+.50);
+  n.connect(hp);hp.connect(g);g.connect(o);n.start(t);n.stop(t+.55);
 }catch(e){}}
-// 拍手：三下快速噪音（打氣層用）
 function clap(t,vol){try{const c=mCtx(),o=mOut();
   for(let i=0;i<3;i++){
     const n=c.createBufferSource();n.buffer=mNoiseBuf(c);
-    const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1400;bp.Q.value=1.2;
-    const g=c.createGain(),st=t+i*.012;
+    const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=1.1;
+    const g=c.createGain(),st=t+i*.011;
     g.gain.setValueAtTime(.0001,st);g.gain.linearRampToValueAtTime(vol,st+.004);g.gain.exponentialRampToValueAtTime(.0008,st+.09);
     n.connect(bp);bp.connect(g);g.connect(o);n.start(st);n.stop(st+.10);
   }}catch(e){}}
-// 0=平手 1=有一方領先 2=大幅領先或尾段
+function brass(t,vol){try{const c=mCtx(),o=mOut();
+  [0,4,7,12].forEach(semi=>{
+    const s=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();
+    s.type='sawtooth';s.frequency.value=220*Math.pow(2,semi/12);
+    lp.type='lowpass';lp.frequency.value=3200;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0008,t+.30);
+    s.connect(lp);lp.connect(g);g.connect(o);s.start(t);s.stop(t+.32);
+  });}catch(e){}}
+function cheer(){if(!musicOn)return;try{
+  const c=mCtx(),o=mOut(),t0=c.currentTime+.02;
+  brass(t0,.20);
+  const n=c.createBufferSource();n.buffer=mNoiseBuf(c);n.loop=true;
+  const bp=c.createBiquadFilter();bp.type='bandpass';bp.Q.value=.7;
+  bp.frequency.setValueAtTime(700,t0);bp.frequency.linearRampToValueAtTime(1800,t0+.45);
+  const g2=c.createGain();
+  g2.gain.setValueAtTime(.0001,t0);g2.gain.linearRampToValueAtTime(.20,t0+.10);g2.gain.exponentialRampToValueAtTime(.0008,t0+1.05);
+  n.connect(bp);bp.connect(g2);g2.connect(o);n.start(t0);n.stop(t0+1.10);
+}catch(e){}}
 function mLevel(){const done=marks.L.length+marks.R.length,total=Math.max(1,2*NQ),diff=Math.abs(sL-sR);
   let i=diff>=3?2:diff>=1?1:0;
   if(done>=total-6)i=Math.min(2,i+1);
   return i;}
-function mBpm(){return 84+mLevel()*15+Math.min(16,(marks.L.length+marks.R.length)*1.1);}
+function mBpm(){return 104+mLevel()*19+Math.min(24,(marks.L.length+marks.R.length)*1.6);}
 function mBeat(t,step,bar,lv){
-  const r=[55,61.74,65.41,73.42][bar%4];                  // A1 B1 C2 D2
-  if(!(lv===0&&step===5))taiko(t,(step===0||step===4)?.95:.42,(step===0||step===4)?1:1.28);
-  if(lv>=1&&(step===3||step===7))taiko(t,.34,1.50);       // 加一層高音小鼓
-  if(lv>=2&&step===6)taiko(t,.30,1.62);                   // 再疊一層
-  if(step===0||step===3||step===4)bassNote(t,r,.30);
-  if(lv>=1&&(step===2||step===6))clap(t,.20);           // 領先時加拍手打氣
-  if(lv>=1&&step===6)bassNote(t,r*2,.16);
-  if(lv>=2&&step===7)bassNote(t,r*1.5,.14);
+  const r=[55,61.74,65.41,73.42][bar%4];
+  const s=step%16;
+  if(s===0||s===8)taiko(t,1.05,1);
+  if(s===4||s===12)taiko(t,.68,1.06);
+  if(s===2||s===6||s===10||s===14)taiko(t,.40,1.55);
+  if(lv>=1&&(s===7||s===15))taiko(t,.34,1.70);
+  if(lv>=2&&(s===13||s===14))taiko(t,.30,1.85);
+  if(s===0)cym(t,.20);
+  if(lv>=1&&(s===6||s===14))clap(t,.22);
+  if(s%2===0)bassNote(t,s%8===0?r:r*2,s%8===0?.20:.13);
+  if(lv>=2&&s%4===3)bassNote(t,r*1.5,.10);
+  if(lv>=2&&s===0&&bar%2===0)brass(t,.13);
 }
 function musicStart(){if(!musicOn||mTimer)return;
   const c=mCtx();mOut();mNext=c.currentTime+.10;mStep=0;
   mTimer=setInterval(()=>{if(!musicOn){musicStop();return;}
     const cc=mCtx();
     while(mNext<cc.currentTime+.30){const bpm=mBpm(),lv=mLevel();
-      mBeat(mNext,mStep%8,Math.floor(mStep/8),lv);mNext+=30/bpm;mStep++;}
+      mBeat(mNext,mStep%16,Math.floor(mStep/16),lv);mNext+=15/bpm;mStep++;}
   },70);}
 function musicStop(){if(mTimer){clearInterval(mTimer);mTimer=null;}}
-function toggleMusic(b){musicOn=!musicOn;localStorage.setItem('heroMusic',musicOn?'1':'0');
+function toggleMusic(b){musicOn=!musicOn;localStorage.setItem('heroMusic2',musicOn?'1':'0');
   if(musicOn)musicStart();else musicStop();
   if(b)b.textContent=musicOn?i18('🥁 音樂開','🥁 Music on'):i18('🥁 音樂關','🥁 Music off');}
+setTimeout(()=>{const b=document.getElementById('mbtn');if(b)b.textContent=musicOn?i18('🥁 音樂開','🥁 Music on'):i18('🥁 音樂關','🥁 Music off');},0);
 function toggleSound(b){soundOn=!soundOn;b.textContent=soundOn?i18("🔊 聲音開","🔊 Sound on"):i18("🔇 聲音關","🔇 Sound off");}
 function floatText(side,txt,col){const w=document.getElementById('stage');const s=document.createElement('div');s.className='float';s.textContent=txt;s.style.color=col;s.style.left=(side==="L"?"28%":"66%");s.style.top="8px";w.appendChild(s);setTimeout(()=>s.remove(),1000);}
 function boom(){const c=document.getElementById('confetti');c.width=innerWidth;c.height=innerHeight;const x=c.getContext('2d');const P=Array.from({length:160},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,r:4+Math.random()*6,c:`hsl(${Math.random()*360},90%,60%)`,v:2+Math.random()*4,s:Math.random()*6}));let n=0;(function tick(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.y+=p.v;p.x+=Math.sin((p.y+p.s*50)/30)*2;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.r,p.r*.6);});if(n++<220)requestAnimationFrame(tick);else x.clearRect(0,0,c.width,c.height);})();[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.35,"triangle"),i*180));}
